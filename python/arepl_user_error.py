@@ -22,10 +22,7 @@ class UserError(Exception):
         )
         self.execTime = execTime
 
-        # stack is empty in event of a syntax error
-        # This is problematic because frontend has to handle syntax/regular error differently
-        # to make it easier populate stack so frontend can handle them the same way
-        if self.traceback_exception.exc_type is SyntaxError:
-            self.traceback_exception.stack.append(
-                FrameSummary(self.traceback_exception.filename, int(self.traceback_exception.lineno), "")
-            )
+        # Give the frontend a frame for parser errors, including IndentationError and TabError.
+        # Explicitly raised syntax errors can lack a source location and already have a traceback.
+        if isinstance(exc_obj, SyntaxError) and exc_obj.filename is not None and exc_obj.lineno is not None:
+            self.traceback_exception.stack.append(FrameSummary(exc_obj.filename, exc_obj.lineno, ""))

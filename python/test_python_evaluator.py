@@ -51,6 +51,24 @@ foo()
         assert "name 'x' is not defined" in e.friendly_message
 
 
+@pytest.mark.parametrize(
+    "code, lineno",
+    [
+        ("x =", 1),
+        ("if True:\npass", 2),
+        ("if True:\n\tpass\n        pass", 3),
+        ("raise SyntaxError('no source location')", 1),
+    ],
+)
+def test_syntax_error_has_inline_location(code, lineno):
+    with pytest.raises(python_evaluator.UserError) as error:
+        python_evaluator.exec_input(python_evaluator.ExecArgs(code))
+
+    (frame,) = error.value.traceback_exception.stack
+    assert frame.filename == "<string>"
+    assert frame.lineno == lineno
+
+
 def test_dict_unpack_error():
     with pytest.raises(python_evaluator.UserError):
         python_evaluator.exec_input(python_evaluator.ExecArgs("[(k,v) for (k,v) in {'a': 1}]"))
