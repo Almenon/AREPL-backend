@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 
 import arepl_jsonpickle as jsonpickle
 from arepl_custom_handlers import handlers
+from arepl_jsonpickle import tags
 
 #####################################
 """
@@ -15,15 +16,13 @@ This file sets up jsonpickle. Jsonpickle is used in pickle_user_vars for picking
 
 
 class CustomPickler(jsonpickle.pickler.Pickler):
-    """
-    encodes float values like inf / nan as strings to follow JSON spec while keeping meaning
-    I'm doing this in custom class because handlers do not fire for floats
-    """
+    """Adapt jsonpickle output for AREPL's variable viewer."""
 
     inf = float("inf")
     negativeInf = float("-inf")
 
     def _flatten(self, obj):
+        # Handlers do not run for floats. Use strings for non-finite values to keep the output valid JSON.
         if type(obj) is float:
             if obj == self.inf:
                 return "Infinity"
@@ -32,6 +31,20 @@ class CustomPickler(jsonpickle.pickler.Pickler):
             if isnan(obj):
                 return "NaN"
         return super(CustomPickler, self)._flatten(obj)
+
+    def _flatten_sequence_obj(self, obj, data):
+        result = super()._flatten_sequence_obj(obj, data)
+        # In the variable viewer, named tuple constructor arguments repeat the
+        # sequence. With references enabled, py/seq may refer back to py/newargs.
+        if (
+            not self.make_refs
+            and isinstance(obj, tuple)
+            and hasattr(type(obj), "_fields")
+            and tags.SEQ in data
+            and data.get(tags.NEWARGS) == {tags.TUPLE: data[tags.SEQ]}
+        ):
+            del data[tags.NEWARGS]
+        return result
 
 
 if util.find_spec("numpy") is not None:
