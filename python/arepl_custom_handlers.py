@@ -1,6 +1,7 @@
 import re
 import datetime
 import decimal
+import os
 from arepl_jsonpickle.handlers import BaseHandler
 from io import TextIOWrapper
 from types import CodeType, FrameType, GeneratorType
@@ -87,6 +88,19 @@ class GeneratorHandler(BaseCustomHandler):
         }
 
 
+class StatResultHandler(BaseCustomHandler):
+    def flatten(self, obj, data):
+        # The tuple omits fields such as st_mtime_ns and platform-specific attributes.
+        for name in dir(obj):
+            if name.startswith("st_"):
+                value = getattr(obj, name)
+                # JSON.parse would round large inode numbers and nanosecond timestamps.
+                if isinstance(value, int) and abs(value) >= 2**53:
+                    value = str(value)
+                data[name] = value
+        return data
+
+
 class TextIOHandler(BaseHandler):
     """Serialize file descriptors as None because we cannot roundtrip"""
 
@@ -112,5 +126,6 @@ handlers = [
     {"type": CodeType, "handler": CodeHandler},
     {"type": decimal.Decimal, "handler": DecimalHandler},
     {"type": GeneratorType, "handler": GeneratorHandler},
+    {"type": os.stat_result, "handler": StatResultHandler},
     {"type": TextIOWrapper, "handler": TextIOHandler},
 ]
